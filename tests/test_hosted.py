@@ -435,21 +435,28 @@ async def test_hosted_tool_catalogue(running):
     http = httpx2.AsyncClient(headers={"Authorization": f"Bearer {tokens['access_token']}"})
     async with Client(streamable_http_client(running.resource, http_client=http)) as c:
         tools = {t.name: t for t in (await c.list_tools()).tools}
-    assert set(tools) == {"whoami", "get_usage", "list_scans", "get_scan", "get_findings", "start_scan",
-                          "wait_for_scan", "get_upload_link", "get_report_link"}
-    # The sandbox tools are local-only (they need a 'sandbox:use' key, which the
-    # hosted connector does not mint), so the hosted catalogue has none of them.
-    assert not any(t.startswith("start_sandbox") or t.endswith("_sandbox") or "sandbox" in t for t in tools)
+    base = {"whoami", "get_usage", "list_scans", "get_scan", "get_findings", "start_scan",
+            "wait_for_scan", "get_upload_link", "get_report_link"}
+    # The core sandbox tools are served in hosted mode too (the connector mints a
+    # 'sandbox:use' key). Upload/download are local-only — they touch the server
+    # machine's disk, which a remote caller cannot reach — so they are absent here.
+    sandbox_core = {"start_sandbox", "list_sandboxes", "sandbox_status", "run_in_sandbox",
+                    "save_sandbox", "end_sandbox", "list_sandbox_workspaces", "sandbox_regions"}
+    assert set(tools) == base | sandbox_core
+    assert "upload_to_sandbox" not in tools and "download_from_sandbox" not in tools
+    writes = {"start_scan", "start_sandbox", "run_in_sandbox", "save_sandbox", "end_sandbox"}
     for name, tool in tools.items():
         assert tool.title, name
         assert tool.annotations.title, name
-        if name == "start_scan":
-            assert tool.annotations.read_only_hint is False and tool.annotations.destructive_hint is False
+        if name in writes:
+            assert tool.annotations.read_only_hint is False, name
+            assert tool.annotations.destructive_hint is (name == "end_sandbox"), name
         else:
             assert tool.annotations.read_only_hint is True, name
     assert "file_url" in tools["start_scan"].input_schema["properties"]
     assert "file_path" not in tools["start_scan"].input_schema["properties"]
     assert "1-4 minutes" in tools["wait_for_scan"].description
+    assert "sandbox:use" in tools["start_sandbox"].description
 
 
 async def test_start_scan_from_a_public_link(running):

@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.3.1 — 2026-12-19
+
+- **Sandboxes on the hosted connector too.** The core sandbox tools
+  (`start_sandbox`, `run_in_sandbox`, `sandbox_status`, `list_sandboxes`,
+  `save_sandbox`, `end_sandbox`, `list_sandbox_workspaces`, `sandbox_regions`)
+  are now served by the hosted connector as well as the local server. The hosted
+  connector mints a key that carries the `sandbox:use` scope — re-link it once if
+  you connected before this release. `upload_to_sandbox` / `download_from_sandbox`
+  stay local-only (they read and write the server machine's disk); over the hosted
+  connector, move files with `run_in_sandbox` (e.g. `curl` from inside the box).
+
 ## 0.3.0 — 2026-12-19
 
 - **Drive a GoMobSec Sandbox from your agent.** The local server gains tools to

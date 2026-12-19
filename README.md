@@ -130,6 +130,12 @@ box uses your account's sandbox hours; the platform enforces one box at a time,
 a time-to-live and an idle timeout. See [docs/SANDBOX.md](docs/SANDBOX.md) for a
 full agent walkthrough.
 
+The hosted connector serves these core sandbox tools too — it mints a key with
+`sandbox:use`, so re-link it once if you connected before this release.
+`upload_to_sandbox` / `download_from_sandbox` are local-only (they read and write
+the server machine's disk); over the hosted connector, move files with
+`run_in_sandbox` (for example `curl` from inside the box).
+
 ## Configuration
 
 | Variable | Default | |
