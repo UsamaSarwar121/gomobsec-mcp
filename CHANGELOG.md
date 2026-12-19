@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.3.0 — 2026-12-19
+
+- **Drive a GoMobSec Sandbox from your agent.** The local server gains tools to
+  start a throwaway Linux box, run shell commands in it, move files in and out,
+  and end it — so an AI can be pointed at a real machine to test a backend, take
+  a sample apart offline, open a risky link, or drive an Android device beside a
+  Linux desktop. New tools: `start_sandbox`, `list_sandboxes`, `sandbox_status`,
+  `run_in_sandbox`, `upload_to_sandbox`, `download_from_sandbox`, `save_sandbox`,
+  `end_sandbox`, `list_sandbox_workspaces`, `sandbox_regions`. See
+  [docs/SANDBOX.md](docs/SANDBOX.md).
+- The sandbox tools need an API key with the new **`sandbox:use`** scope (added
+  when you create the key; off by default). A key without it keeps working for
+  scans and the sandbox tools return a clear "missing scope" message.
+- **A sandbox box's command output is treated as untrusted data**, the same as
+  finding text: it is fenced as data and the model is told never to act on
+  instructions found in it (a box may be analysing a malicious sample).
+- Sandbox tools are **local-only** for now. The hosted connector mints a key
+  without `sandbox:use`, so it does not serve them.
+
 ## 0.2.3 — 2026-11-16
 
 - **API keys are now open on every plan, Free included**, so the *local* server

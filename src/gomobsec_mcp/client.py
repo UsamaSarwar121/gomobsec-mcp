@@ -7,6 +7,7 @@ concurrency) exactly as it does for the web app and CI.
 
 from __future__ import annotations
 
+import re
 import uuid
 from dataclasses import dataclass
 from pathlib import Path
@@ -18,6 +19,9 @@ from gomobsec_mcp import __version__
 
 UPLOAD_TIMEOUT_SECONDS = 300.0
 DOWNLOAD_TIMEOUT_SECONDS = 120.0
+#: A sandbox session id is 32 lowercase hex characters (uuid4().hex), unlike a
+#: scan id which is a dashed UUID. The two never collide, so each has its own check.
+_SESSION_ID = re.compile(r"[0-9a-f]{32}")
 
 
 class GoMobSecError(Exception):
@@ -71,8 +75,22 @@ def check_scan_id(scan_id: str) -> str:
         raise GoMobSecError("That is not a scan id — scan ids are UUIDs, e.g. from list_scans.") from None
 
 
+def check_session_id(sid: str) -> str:
+    s = (sid or "").strip().lower()
+    if _SESSION_ID.fullmatch(s):
+        return s
+    raise GoMobSecError(
+        "That is not a sandbox id — sandbox ids are 32 hex characters, e.g. from list_sandboxes.")
+
+
 @dataclass(frozen=True)
 class Report:
+    content: bytes
+    filename: str
+
+
+@dataclass(frozen=True)
+class Download:
     content: bytes
     filename: str
 
@@ -169,3 +187,82 @@ class GoMobSecClient:
                 data=data,
                 timeout=UPLOAD_TIMEOUT_SECONDS,
             )
+
+    # ── sandbox (Linux boxes, /api/sandbox/*) ─────────────────────────────────
+    #
+    # A GoMobSec Sandbox is a throwaway Linux box an agent drives over the API:
+    # start one, run shell commands in it, move files in and out, end it. These
+    # routes live outside /api/v1 and need an API key with the ``sandbox:use``
+    # scope (every other call uses the key's default scopes). The platform owns
+    # every limit — one box at a time, time-to-live, idle-kill, egress caps.
+    async def sandbox_start(self, kind: str, *, region: str | None = None,
+                            restore_files: bool = False) -> dict:
+        body: dict[str, Any] = {"kind": kind, "restore_files": bool(restore_files)}
+        if region:
+            body["region"] = region
+        return await self._json("POST", "/api/sandbox/sessions", json=body)
+
+    async def sandbox_list(self) -> list[dict]:
+        body = await self._json("GET", "/api/sandbox/sessions")
+        return list(body.get("sessions", []))
+
+    async def sandbox_get(self, sid: str) -> dict:
+        return await self._json("GET", f"/api/sandbox/sessions/{check_session_id(sid)}")
+
+    async def sandbox_end(self, sid: str) -> dict:
+        return await self._json("DELETE", f"/api/sandbox/sessions/{check_session_id(sid)}")
+
+    async def sandbox_exec(self, sid: str, command: str, timeout_seconds: int = 300) -> dict:
+        # The command may run for up to timeout_seconds; give the HTTP call room
+        # beyond that so the box, not httpx, decides when it has waited enough.
+        return await self._json(
+            "POST", f"/api/sandbox/sessions/{check_session_id(sid)}/exec",
+            json={"command": command, "timeout_seconds": timeout_seconds},
+            timeout=float(timeout_seconds) + 60.0,
+        )
+
+    async def sandbox_upload(self, sid: str, path: Path) -> dict:
+        with path.open("rb") as fh:
+            return await self._json(
+                "POST", f"/api/sandbox/sessions/{check_session_id(sid)}/files",
+                files={"file": (path.name, fh, "application/octet-stream")},
+                timeout=UPLOAD_TIMEOUT_SECONDS,
+            )
+
+    async def sandbox_export(self, sid: str, path: str) -> dict:
+        return await self._json(
+            "POST", f"/api/sandbox/sessions/{check_session_id(sid)}/files/export",
+            json={"path": path})
+
+    async def sandbox_files(self, sid: str) -> list[dict]:
+        body = await self._json("GET", f"/api/sandbox/sessions/{check_session_id(sid)}/files")
+        return list(body.get("files", []))
+
+    async def sandbox_download(self, sid: str, file_id: str) -> Download:
+        resp = await self._request(
+            "GET", f"/api/sandbox/sessions/{check_session_id(sid)}/files/{file_id}/content",
+            timeout=DOWNLOAD_TIMEOUT_SECONDS)
+        return Download(content=resp.content, filename=_filename_from(resp, f"sandbox-{file_id}"))
+
+    async def sandbox_save(self, sid: str) -> dict:
+        return await self._json("POST", f"/api/sandbox/sessions/{check_session_id(sid)}/save")
+
+    async def sandbox_workspaces(self) -> list[dict]:
+        body = await self._json("GET", "/api/sandbox/workspaces")
+        return list(body.get("workspaces", []))
+
+    async def sandbox_regions(self) -> list[dict]:
+        body = await self._json("GET", "/api/sandbox/regions")
+        regions = body.get("regions", body)
+        return list(regions) if isinstance(regions, list) else []
+
+
+def _filename_from(resp: httpx.Response, fallback: str) -> str:
+    """The download's own name, from Content-Disposition, else a safe fallback."""
+    disp = resp.headers.get("content-disposition", "")
+    m = re.search(r'filename\*?="?([^";]+)"?', disp)
+    if m:
+        name = m.group(1).strip().split("/")[-1].split("\\")[-1]
+        if name and name not in (".", ".."):
+            return name
+    return fallback

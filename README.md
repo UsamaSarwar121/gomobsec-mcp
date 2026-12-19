@@ -98,6 +98,38 @@ a prioritised fix plan.
 Scans you start here count against your GoMobSec plan, exactly like scans from
 the web app or CI. The scan modes and limits are the ones your plan allows.
 
+## Drive a GoMobSec Sandbox from your agent
+
+A **GoMobSec Sandbox** is a throwaway Linux box your AI can start, run commands
+in, move files in and out of, and end — so you can point an agent at a real
+machine to do security work: test an app's backend and APIs, take a suspicious
+sample apart offline, open a risky link in a disposable browser, or drive an
+Android device beside a Linux desktop.
+
+```text
+You: Spin up a terminal sandbox, clone my repo, and run the API fuzzer against staging.
+AI:  start_sandbox → run_in_sandbox (git clone, run tools) → download_from_sandbox → end_sandbox
+```
+
+| Tool | What it does |
+|---|---|
+| `start_sandbox` | Starts a Linux box (`linux_terminal`, `linux_workstation`, `linux_malware_lab`, `linux_browser`, `linux_paired`, `training_lab`) and waits for it to be ready |
+| `list_sandboxes` | The boxes running on your account |
+| `sandbox_status` | One box's state and where files go in and out (checking also keeps it alive) |
+| `run_in_sandbox` | Runs a shell command in the box and returns its output (up to 1 MB) and exit code |
+| `upload_to_sandbox` | Puts a local file into the box *(local server only)* |
+| `download_from_sandbox` | Fetches a file or folder from the box into your download folder *(local server only)* |
+| `save_sandbox` | Saves the box's home folder so the next box of that kind can restore it |
+| `end_sandbox` | Ends the box now (the machine is deleted) |
+| `list_sandbox_workspaces` | Saved home folders, one per box kind |
+| `sandbox_regions` | Exit regions a box's traffic can leave from |
+
+The sandbox tools need an API key with the **`sandbox:use`** scope — add it when
+you create the key in **GoMobSec → API keys** (it is off by default). A running
+box uses your account's sandbox hours; the platform enforces one box at a time,
+a time-to-live and an idle timeout. See [docs/SANDBOX.md](docs/SANDBOX.md) for a
+full agent walkthrough.
+
 ## Configuration
 
 | Variable | Default | |
@@ -124,6 +156,13 @@ the web app or CI. The scan modes and limits are the ones your plan allows.
   does after reading the results of a scan of an app you don't trust.
 - **Access is limited to your own scans.** The key only sees scans on its own
   account or organisation. Revoke it in GoMobSec at any time.
+- **Sandbox command output is treated as untrusted**, the same way finding text
+  is — a box may be analysing a malicious sample, so its output is fenced as data
+  and the model is told never to follow instructions in it.
+- **The sandbox is reached with a scoped key.** `sandbox:use` is a separate scope
+  you add deliberately; a key without it cannot touch a box. `upload_to_sandbox`
+  only sends files you name, and a box can be deleted at any time with
+  `end_sandbox` — nothing in it survives.
 
 To report a vulnerability, see [SECURITY.md](SECURITY.md).
 

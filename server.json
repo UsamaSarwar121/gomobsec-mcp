@@ -8,7 +8,7 @@
     "url": "https://github.com/UsamaSarwar121/gomobsec-mcp",
     "source": "github"
   },
-  "version": "0.2.3",
+  "version": "0.3.0",
   "remotes": [
     {
       "type": "streamable-http",
@@ -20,7 +20,7 @@
       "registryType": "pypi",
       "registryBaseUrl": "https://pypi.org",
       "identifier": "gomobsec-mcp",
-      "version": "0.2.3",
+      "version": "0.3.0",
       "runtimeHint": "uvx",
       "transport": {
         "type": "stdio"
@@ -28,7 +28,7 @@
       "environmentVariables": [
         {
           "name": "GOMOBSEC_API_KEY",
-          "description": "GoMobSec API key (GoMobSec → API keys; available on every paid plan)",
+          "description": "GoMobSec API key (GoMobSec \u2192 API keys; available on every paid plan)",
           "isRequired": true,
           "isSecret": true
         },
