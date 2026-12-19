@@ -23,6 +23,9 @@ ALLOWED_EXTENSIONS = (".apk", ".xapk", ".apks", ".apkm", ".ipa")
 MAX_UPLOAD_BYTES = 250 * 1024 * 1024  # the platform's cap (ingestion.validator.MAX_FILE_SIZE)
 REPORT_FORMATS = ("docx", "xlsx", "json", "sarif")
 _ZIP_MAGIC = b"PK\x03\x04"
+# A sandbox accepts any file (a sample, a binary, a script), not just app packages;
+# the platform caps a single transfer (boat.sandbox_transfer_max_mb, 200 MB).
+MAX_SANDBOX_UPLOAD_BYTES = 200 * 1024 * 1024
 
 
 def check_upload(file_path: str) -> Path:
@@ -48,6 +51,33 @@ def check_upload(file_path: str) -> Path:
     with path.open("rb") as fh:
         if fh.read(4) != _ZIP_MAGIC:
             raise GoMobSecError(f"{path.name} is not an APK or IPA (it is not a zip archive).")
+    return path
+
+
+def check_sandbox_upload(file_path: str) -> Path:
+    """Resolve and vet a local file to put in a sandbox, or raise a clear refusal.
+
+    A sandbox takes any file, so this does not restrict the type — it only
+    resolves the path, confirms it is a real file and bounds the size. The tool
+    that calls it tells the model to upload only files the user named: a box can
+    have a network, so an arbitrary file pushed into one could leave again.
+    """
+    if not file_path or not file_path.strip():
+        raise GoMobSecError("Give the path of a file to upload to the sandbox.")
+    path = Path(file_path.strip()).expanduser()
+    try:
+        path = path.resolve(strict=True)
+    except (FileNotFoundError, RuntimeError, OSError):
+        raise GoMobSecError(f"No file at {file_path!r}.") from None
+    if not path.is_file():
+        raise GoMobSecError(f"{path} is not a file.")
+    size = path.stat().st_size
+    if size == 0:
+        raise GoMobSecError(f"{path.name} is empty.")
+    if size > MAX_SANDBOX_UPLOAD_BYTES:
+        raise GoMobSecError(
+            f"{path.name} is {size / 1_048_576:.0f} MB; a sandbox accepts up to "
+            f"{MAX_SANDBOX_UPLOAD_BYTES // 1_048_576} MB per file.")
     return path
 
 

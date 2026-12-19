@@ -48,18 +48,30 @@ async def test_tool_list_and_annotations(settings, api):
     async with Client(make(settings, api)) as c:
         tools = {t.name: t for t in (await c.list_tools()).tools}
         prompts = [p.name for p in (await c.list_prompts()).prompts]
-    assert set(tools) == {"whoami", "get_usage", "list_scans", "get_scan", "get_findings", "start_scan",
-                          "wait_for_scan", "download_report"}
+    assert set(tools) == {
+        "whoami", "get_usage", "list_scans", "get_scan", "get_findings", "start_scan",
+        "wait_for_scan", "download_report",
+        # Sandbox: core tools (both modes) and the two local-disk file tools.
+        "start_sandbox", "list_sandboxes", "sandbox_status", "run_in_sandbox", "save_sandbox",
+        "end_sandbox", "list_sandbox_workspaces", "sandbox_regions",
+        "upload_to_sandbox", "download_from_sandbox",
+    }
     # Every tool carries a human-readable annotations.title (the Connectors
     # Directory reads the display name from there, not the top-level title).
     for name, tool in tools.items():
         assert tool.annotations.title, name
-    for name in ("whoami", "get_usage", "list_scans", "get_scan", "get_findings", "wait_for_scan"):
+    for name in ("whoami", "get_usage", "list_scans", "get_scan", "get_findings", "wait_for_scan",
+                 "list_sandboxes", "sandbox_status", "list_sandbox_workspaces", "sandbox_regions"):
         assert tools[name].annotations.read_only_hint is True, name
-    for name in ("start_scan", "download_report"):
-        assert tools[name].annotations.read_only_hint is False
-        assert tools[name].annotations.destructive_hint is False
+    for name in ("start_scan", "download_report", "start_sandbox", "run_in_sandbox", "save_sandbox",
+                 "end_sandbox", "upload_to_sandbox", "download_from_sandbox"):
+        assert tools[name].annotations.read_only_hint is False, name
+    # Only ending a sandbox deletes something that exists.
+    assert tools["end_sandbox"].annotations.destructive_hint is True
+    for name in ("start_scan", "download_report", "start_sandbox", "run_in_sandbox"):
+        assert tools[name].annotations.destructive_hint is False, name
     assert "confirm with the user" in tools["start_scan"].description
+    assert "sandbox:use" in tools["start_sandbox"].description
     assert tools["get_findings"].input_schema["properties"]["severity"]
     assert prompts == ["security_review"]
 

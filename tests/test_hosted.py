@@ -437,6 +437,9 @@ async def test_hosted_tool_catalogue(running):
         tools = {t.name: t for t in (await c.list_tools()).tools}
     assert set(tools) == {"whoami", "get_usage", "list_scans", "get_scan", "get_findings", "start_scan",
                           "wait_for_scan", "get_upload_link", "get_report_link"}
+    # The sandbox tools are local-only (they need a 'sandbox:use' key, which the
+    # hosted connector does not mint), so the hosted catalogue has none of them.
+    assert not any(t.startswith("start_sandbox") or t.endswith("_sandbox") or "sandbox" in t for t in tools)
     for name, tool in tools.items():
         assert tool.title, name
         assert tool.annotations.title, name
