@@ -5,10 +5,14 @@ agent starts one, runs shell commands in it, moves files in and out, and ends it
 — so you can say *"test this backend"*, *"take this sample apart"*, or *"open
 that link safely"* and let the model do the work on a real machine, not your own.
 
-The sandbox tools run on the **local** `gomobsec-mcp` server, which uses your own
-API key — so the key can carry the `sandbox:use` scope the sandbox needs. The
-hosted connector at `https://mcp.gomobsec.ai/mcp` mints a key without that scope,
-so it does not serve the sandbox tools today.
+Both the **local** `gomobsec-mcp` server and the **hosted** connector at
+`https://mcp.gomobsec.ai/mcp` serve the core sandbox tools (start, run, save,
+end, status, list, regions). The hosted connector mints a key that carries the
+`sandbox:use` scope — if you linked it before that, re-link it once to pick the
+scope up. **Upload and download are local-only:** they move files between the
+box and the machine running the server, which for the hosted connector is its
+own container, not yours — so to get files in or out of a box over the hosted
+connector, use `run_in_sandbox` (for example `curl`/`wget` from inside the box).
 
 ## 1. Get a key with the `sandbox:use` scope
 
